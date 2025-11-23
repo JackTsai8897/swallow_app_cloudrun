@@ -136,32 +136,52 @@ def initialize_models():
       return False
 
 def init_firebase():
-  """初始化 Firebase"""
-  global firebase_initialized, bucket
-  
-  try:
-      # 使用環境變數或服務帳戶金鑰
-      if os.getenv('GOOGLE_APPLICATION_CREDENTIALS'):
-          cred = credentials.ApplicationDefault()
-      elif os.path.exists('/app/project-dysphagia-firebase-adminsdk-1ae27-232b1529af.json'):
-          cred = credentials.Certificate('/app/project-dysphagia-firebase-adminsdk-1ae27-232b1529af.json')
-      else:
-          logger.warning("No Firebase credentials found, using default")
-          cred = credentials.ApplicationDefault()
-      
-      firebase_admin.initialize_app(cred, {
-          'storageBucket': 'project-dysphagia.appspot.com',
-          'databaseURL': 'https://project-dysphagia-default-rtdb.firebaseio.com'
-      })
-      
-      bucket = storage.bucket()
-      firebase_initialized = True
-      logger.info("Firebase initialized successfully")
-      return True
-      
-  except Exception as e:
-      logger.error(f"Firebase initialization error: {e}")
-      return False
+    """初始化 Firebase"""
+    global firebase_initialized, bucket
+    
+    try:
+        # 嘗試從 Cloud Storage 下載憑證
+        cred_file_path = '/tmp/firebase-credentials.json'
+        
+        if os.getenv('GOOGLE_APPLICATION_CREDENTIALS'):
+            # 如果環境變數已設定，直接使用
+            cred = credentials.ApplicationDefault()
+        else:
+            # 嘗試從 Cloud Storage 下載憑證
+            try:
+                client = gcs.Client()
+                bucket_name = os.getenv('MODEL_BUCKET', 'project-dysphagia.appspot.com')
+                
+                logger.info("Downloading Firebase credentials from Cloud Storage...")
+                blob = client.bucket(bucket_name).blob('credentials/project-dysphagia-firebase-adminsdk-1ae27-232b1529af.json')
+                blob.download_to_filename(cred_file_path)
+                logger.info("Firebase credentials downloaded successfully")
+                
+                # 使用下載的憑證
+                cred = credentials.Certificate(cred_file_path)
+            except Exception as e:
+                logger.warning(f"Failed to download Firebase credentials: {e}")
+                logger.warning("Falling back to default credentials")
+                cred = credentials.ApplicationDefault()
+        
+        firebase_admin.initialize_app(cred, {
+            'storageBucket': 'project-dysphagia.appspot.com',
+            'databaseURL': 'https://project-dysphagia-default-rtdb.firebaseio.com'
+        })
+        
+        bucket = storage.bucket()
+        firebase_initialized = True
+        
+        # 清理臨時憑證檔案
+        if os.path.exists(cred_file_path):
+            os.remove(cred_file_path)
+            
+        logger.info("Firebase initialized successfully")
+        return True
+        
+    except Exception as e:
+        logger.error(f"Firebase initialization error: {e}")
+        return False
 
 def calculate_energy_single_channel(data, sample_width):
   """計算音頻能量"""
