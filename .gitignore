@@ -50,8 +50,8 @@ venv.bak/
 ehthumbs.db
 Thumbs.db
 
-# Firebase
-firebase-key.json
+# Firebase (firebase-key.json)
+project-dysphagia-firebase-adminsdk-1ae27-232b1529af.json
 
 # Logs
 *.log
